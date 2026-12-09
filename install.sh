@@ -4,7 +4,21 @@ set -eu
 
 repo=$(cd "$(dirname "$0")" && pwd)
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
-cmd="python3 \"$repo/ftsync.py\" %u"
+default=$HOME/freetube-sync
+printf 'Shared folder [%s]: ' "$default"
+read -r remote || :
+remote=${remote:-$default}
+case $remote in
+    \~ | \~/*) remote=$HOME${remote#\~} ;;
+esac
+case $remote in
+    /*) ;;
+    *)
+        echo "not an absolute path: $remote" >&2
+        exit 1
+        ;;
+esac
+cmd="env \"FTSYNC_REMOTE=$remote\" python3 \"$repo/ftsync.py\" %u"
 flatpak=share/applications/io.freetubeapp.FreeTube.desktop
 
 # First entry found wins: system Flatpak, user Flatpak.

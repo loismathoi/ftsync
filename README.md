@@ -6,7 +6,7 @@ Launcher that syncs FreeTube data between machines through a synced folder, with
 
 - Linux with Python 3.9 or newer
 - FreeTube installed as a Flatpak (`io.freetubeapp.FreeTube`)
-- `~/Nextcloud/FreeTube-sync`, kept identical on all machines by Nextcloud or any other sync tool
+- A shared folder, kept identical on all machines by Nextcloud or a similar sync tool
 
 Other FreeTube install types are currently not supported.
 
@@ -22,13 +22,13 @@ cd ftsync
 
 `install.sh` copies FreeTube's desktop entry into `~/.local/share/applications` and points it at `ftsync.py`. The entry refers to the cloned folder, so the clone has to stay where it is.
 
-A different shared folder is set with `REMOTE` at the top of `ftsync.py`.
+`install.sh` prompts for the shared folder as an absolute path (defaults to `~/freetube-sync`) and writes it into the desktop entry. Run `install.sh` again to change it.
 
 ## Usage
 
 FreeTube is started from the app menu or dock as before. ftsync syncs before FreeTube opens and again after it closes. A failed sync shows a desktop notification, and FreeTube starts anyway. Starting FreeTube any other way, for example with `flatpak run`, skips the sync.
 
-Manual sync while FreeTube is closed, and the self-check:
+Manual sync while FreeTube is closed, and the self-check. The manual sync uses `~/freetube-sync` and ignores what folder is specified when running `install.sh`. Can be run on another folder specifying `FTSYNC_REMOTE`, for example `FTSYNC_REMOTE=~/some_subfolder/FreeTube-sync ./ftsync.py sync`:
 
 ```sh
 ./ftsync.py sync
@@ -47,7 +47,7 @@ The state of each machine's last sync lives in `~/.local/state/ftsync`. It lets 
 
 ## Security
 
-Databases of FreeTube data get saved in plain JSON to whatever folder is declared as `REMOTE`. If that folder is exposed on the network, make sure it's secured/encrypted accordingly.
+Databases of FreeTube data get saved in plain JSON to the shared folder. If that folder is exposed on the network, make sure it's secured/encrypted accordingly.
 
 ## Uninstall
 

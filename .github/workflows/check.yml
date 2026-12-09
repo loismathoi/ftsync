@@ -1,0 +1,20 @@
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/ruff-action@v4.1.0
+      - run: shellcheck install.sh
+      - run: python3 ftsync.py test
+      - name: install.sh dry run
+        run: |
+          export HOME=$(mktemp -d) XDG_DATA_HOME=
+          src=$HOME/.local/share/flatpak/exports/share/applications
+          mkdir -p "$src"
+          printf '[Desktop Entry]\nExec=flatpak run io.freetubeapp.FreeTube\n' >"$src/io.freetubeapp.FreeTube.desktop"
+          printf '~/kDrive/FreeTube-sync\n' | ./install.sh
+          grep -qx "Exec=env \"FTSYNC_REMOTE=$HOME/kDrive/FreeTube-sync\" python3 \"$PWD/ftsync.py\" %u" \
+              "$HOME/.local/share/applications/io.freetubeapp.FreeTube.desktop"
+          ! printf 'rel/path\n' | ./install.sh
