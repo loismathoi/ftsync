@@ -23,7 +23,7 @@ from pathlib import Path
 
 APP = 'io.freetubeapp.FreeTube'
 LOCAL = Path.home() / '.var/app' / APP / 'config/FreeTube'
-REMOTE = Path.home() / 'Nextcloud/FreeTube-sync'
+REMOTE = Path(os.environ.get('FTSYNC_REMOTE') or Path.home() / 'freetube-sync')
 # An empty XDG variable counts as unset, as the XDG spec says.
 BASE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') / 'ftsync'
 # settings that stay per machine
