@@ -32,7 +32,7 @@ Manual sync while FreeTube is closed, and the self-check. The manual sync uses `
 
 ```sh
 ./ftsync.py sync
-./ftsync.py test
+./test.py
 ```
 
 ### What gets synced

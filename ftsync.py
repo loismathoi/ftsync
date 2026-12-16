@@ -3,7 +3,6 @@
 
 Usage: ftsync.py [URL]   sync, run FreeTube, sync again
        ftsync.py sync    sync only (FreeTube must be closed)
-       ftsync.py test    run the self-check
 
 Each sync is a 3-way merge of the local FreeTube data, the shared copy in
 ~/Nextcloud/FreeTube-sync (the remote), and the state of the last sync on
@@ -18,7 +17,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 APP = 'io.freetubeapp.FreeTube'
@@ -177,78 +175,9 @@ def safe_sync():
         notify(repr(e))
 
 
-def test():
-    global REMOTE
-    s = lambda *ids: {'_id': 'allChannels', 'lastUpdatedAt': 0,
-                      'subscriptions': [{'id': i} for i in ids]}
-    f = COLLECTIONS['profiles.db'][1]
-    m = merge3({'p': s('a', 'b')}, {'p': s('a', 'c')}, {'p': s('b', 'd')}, f)
-    assert [x['id'] for x in m['p']['subscriptions']] == ['c', 'd'], m
-    # removal on one side propagates, untouched side adopts it
-    assert merge3({'x': 1, 'y': 2}, {'x': 1}, {'x': 1, 'y': 2}, None) == {'x': 1}
-    # edit beats deletion
-    assert merge3({'x': 1}, {}, {'x': 2}, None) == {'x': 2}
-    # no base: the same video in both copies is one item, local duplicates stay
-    pl = lambda *v: {'_id': 'favorites', 'lastUpdatedAt': 0,
-                     'videos': [{'videoId': i, 'playlistItemId': p} for i, p in v]}
-    m = merge3({}, {'f': pl(('a', 'l1'), ('a', 'l2'), ('b', 'l3'))},
-               {'f': pl(('a', 'r1'), ('c', 'r2'))}, COLLECTIONS['playlists.db'][1])
-    assert [x['playlistItemId'] for x in m['f']['videos']] == ['l1', 'l2', 'l3', 'r2'], m
-    # one video in two different playlists stays in both
-    m = merge3({}, {'f': pl(('a', 'l1')), 'g': pl(('a', 'l2'), ('b', 'l3'))},
-               {'f': pl(('a', 'r1'), ('c', 'r2')), 'g': pl(('a', 'r3'))},
-               COLLECTIONS['playlists.db'][1])
-    assert [x['videoId'] for x in m['f']['videos']] == ['a', 'c'], m
-    assert [x['videoId'] for x in m['g']['videos']] == ['a', 'b'], m
-    h = COLLECTIONS['history.db'][1]
-    assert merge3({}, {'v': {'timeWatched': 1}}, {'v': {'timeWatched': 2}}, h)['v']['timeWatched'] == 2
-
-    # Machines a, b, c share one remote folder.
-    with tempfile.TemporaryDirectory() as d:
-        d = Path(d)
-        REMOTE = d / 'remote'
-
-        def on(machine):
-            global LOCAL, BASE
-            LOCAL, BASE = d / machine, d / f'{machine}-base'
-            sync()
-
-        v = lambda i: {'_id': f'{i}-id', 'videoId': i, 'timeWatched': 1}
-        ids = lambda p: sorted(load(p, 'videoId'))
-        # first machine, FreeTube never started, empty remote: nothing written
-        on('c')
-        assert not (d / 'c').exists() and not REMOTE.exists()
-        dump(d / 'a/history.db', {'v1': v('v1'), 'v2': v('v2')})
-        dump(d / 'a/settings.db', {'bounds': {'_id': 'bounds', 'value': 'a'},
-                                   'theme': {'_id': 'theme', 'value': 'dark'}})
-        on('a')
-        assert ids(REMOTE / 'history.db') == ['v1', 'v2']
-        assert sorted(load(REMOTE / 'settings.db', '_id')) == ['theme']
-        # fresh install: missing data folder is seeded from the remote
-        on('b')
-        assert ids(d / 'b/history.db') == ['v1', 'v2']
-        # removal on b reaches a, a keeps its own bounds
-        dump(d / 'b/history.db', {'v2': v('v2')})
-        on('b')
-        on('a')
-        assert ids(d / 'a/history.db') == ['v2']
-        assert load(d / 'a/settings.db', '_id')['bounds']['value'] == 'a'
-        # a lost local file is restored, not deleted everywhere
-        (d / 'a/history.db').unlink()
-        on('a')
-        assert ids(REMOTE / 'history.db') == ids(d / 'a/history.db') == ['v2']
-        # machine with its own data but no base merges, drops nothing
-        dump(d / 'e/history.db', {'v3': v('v3')})
-        on('e')
-        assert ids(REMOTE / 'history.db') == ids(d / 'e/history.db') == ['v2', 'v3']
-    print('ok')
-
-
 if __name__ == '__main__':
     args = sys.argv[1:]
-    if args == ['test']:
-        test()
-    elif args == ['sync']:
+    if args == ['sync']:
         if running():
             raise SystemExit('close FreeTube first')
         sync()
