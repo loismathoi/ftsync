@@ -133,7 +133,7 @@ def dump(path, docs):
     tmp.replace(path)
 
 
-def sync():
+def sync(push=False):
     for name, (key, conflict) in COLLECTIONS.items():
         local_file, remote_file, base_file = LOCAL / name, REMOTE / name, BASE / name
         if not local_file.exists() and not remote_file.exists():
@@ -153,11 +153,13 @@ def sync():
         for copy in copies:
             merged = merge3(base, merged, load(copy, key), conflict)
         # Base last: a sync cut short anywhere before it merges again correctly.
-        dump(local_file, merged | keep)
+        if not push:  # FreeTube holds it in memory and would overwrite it
+            dump(local_file, merged | keep)
         dump(remote_file, merged)
         for copy in copies:
             copy.unlink()
-        dump(base_file, merged)
+        # Push: base is what local holds, so remote news arrives at the next full sync.
+        dump(base_file, local if push else merged)
 
 
 def running():
