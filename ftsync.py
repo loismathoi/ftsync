@@ -5,8 +5,8 @@ Usage: ftsync.py [URL]   sync, run FreeTube, sync again
        ftsync.py sync    sync only (FreeTube must be closed)
 
 Each sync is a 3-way merge of the local FreeTube data, the shared copy in
-~/Nextcloud/FreeTube-sync (the remote), and the state of the last sync on
-this machine (the base). The base tells an addition on one side from a
+$FTSYNC_REMOTE or ~/freetube-sync (the remote), and the state of the last
+sync on this machine (the base). The base tells an addition on one side from a
 removal on the other. Without a base, both sides count as additions and
 merge. A missing local file adopts the shared copy, which seeds a fresh
 install before FreeTube's first start.
@@ -177,7 +177,9 @@ def safe_sync():
 
 if __name__ == '__main__':
     args = sys.argv[1:]
-    if args == ['sync']:
+    if args == ['test']:  # moved, must not sync and start FreeTube
+        raise SystemExit('the self-check is ./test.py')
+    elif args == ['sync']:
         if running():
             raise SystemExit('close FreeTube first')
         sync()
