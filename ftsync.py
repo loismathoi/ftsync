@@ -72,12 +72,20 @@ def newer(field):
     return lambda _B, L, R: R if (R.get(field) or 0) > (L.get(field) or 0) else L
 
 
-def nested(field, key):
-    """Merge a doc whose `field` is a list of items identified by `key`."""
+def nested(field, key, match=None):
+    """Merge a doc whose `field` is a list of items identified by `key`.
+
+    Without a base, a remote item whose `match` value a local item has is
+    the same item added on both machines and is dropped.
+    """
     def conflict(B, L, R):
         idx = lambda d: {i[key]: i for i in (d or {}).get(field, [])}
+        local, remote = idx(L), idx(R)
+        if B is None and match:
+            seen = {i[match] for i in local.values()}
+            remote = {k: i for k, i in remote.items() if i[match] not in seen}
         doc = dict(newer('lastUpdatedAt')(B, L, R))
-        doc[field] = list(merge3(idx(B), idx(L), idx(R), lambda _b, l, _r: l).values())
+        doc[field] = list(merge3(idx(B), local, remote, lambda _b, l, _r: l).values())
         return doc
     return conflict
 
@@ -85,7 +93,7 @@ def nested(field, key):
 # file: (document key, conflict resolver)
 COLLECTIONS = {
     'profiles.db': ('_id', nested('subscriptions', 'id')),
-    'playlists.db': ('_id', nested('videos', 'playlistItemId')),
+    'playlists.db': ('_id', nested('videos', 'playlistItemId', 'videoId')),
     'history.db': ('videoId', newer('timeWatched')),
     'search-history.db': ('_id', newer('lastUpdatedAt')),
     'settings.db': ('_id', lambda _B, L, _R: L),
@@ -180,6 +188,18 @@ def test():
     assert merge3({'x': 1, 'y': 2}, {'x': 1}, {'x': 1, 'y': 2}, None) == {'x': 1}
     # edit beats deletion
     assert merge3({'x': 1}, {}, {'x': 2}, None) == {'x': 2}
+    # no base: the same video in both copies is one item, local duplicates stay
+    pl = lambda *v: {'_id': 'favorites', 'lastUpdatedAt': 0,
+                     'videos': [{'videoId': i, 'playlistItemId': p} for i, p in v]}
+    m = merge3({}, {'f': pl(('a', 'l1'), ('a', 'l2'), ('b', 'l3'))},
+               {'f': pl(('a', 'r1'), ('c', 'r2'))}, COLLECTIONS['playlists.db'][1])
+    assert [x['playlistItemId'] for x in m['f']['videos']] == ['l1', 'l2', 'l3', 'r2'], m
+    # one video in two different playlists stays in both
+    m = merge3({}, {'f': pl(('a', 'l1')), 'g': pl(('a', 'l2'), ('b', 'l3'))},
+               {'f': pl(('a', 'r1'), ('c', 'r2')), 'g': pl(('a', 'r3'))},
+               COLLECTIONS['playlists.db'][1])
+    assert [x['videoId'] for x in m['f']['videos']] == ['a', 'c'], m
+    assert [x['videoId'] for x in m['g']['videos']] == ['a', 'b'], m
     h = COLLECTIONS['history.db'][1]
     assert merge3({}, {'v': {'timeWatched': 1}}, {'v': {'timeWatched': 2}}, h)['v']['timeWatched'] == 2
 
