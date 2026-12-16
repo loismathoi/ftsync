@@ -7,7 +7,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/ruff-action@v4.1.0
       - run: shellcheck install.sh
-      - run: python3 ftsync.py test
+      - run: python3 test.py
       - name: install.sh dry run
         run: |
           export HOME=$(mktemp -d) XDG_DATA_HOME=

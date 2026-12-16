@@ -32,7 +32,7 @@ Manual sync while FreeTube is closed, and the self-check. The manual sync uses `
 
 ```sh
 ./ftsync.py sync
-./ftsync.py test
+./test.py
 ```
 
 ### What gets synced
@@ -41,7 +41,12 @@ Profiles with their subscriptions, playlists, watch history, search history and 
 
 ### First sync on a machine
 
-A fresh FreeTube install gets the shared data before FreeTube starts for the first time. A machine that already has FreeTube data merges it with the shared copy instead. On that first merge its settings win, and a video in Favorites on both machines appears twice.
+A fresh FreeTube install gets the shared data before FreeTube starts for the first time. A machine that already has FreeTube data merges it with the shared copy instead. That first merge removes nothing:
+
+- Settings: where both differ, the joining machine's values are kept.
+- Profiles: subscriptions from both are combined; name and colors come from the joining machine.
+- Playlists: videos from both are combined, and a video in the same playlist on both sides appears once. Name and description come from the side edited last.
+- Watch history and search history: combined; for the same video, the later watch is kept.
 
 The state of each machine's last sync lives in `~/.local/state/ftsync`. It lets the merge tell a removal on one machine from an addition on another, and it is never shared.
 
