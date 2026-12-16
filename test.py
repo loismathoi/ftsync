@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Self-check for ftsync.py: python3 test.py"""
+import json
 import tempfile
 from pathlib import Path
 
@@ -31,6 +32,19 @@ def test():
     assert [x['videoId'] for x in m['g']['videos']] == ['a', 'b'], m
     h = COLLECTIONS['history.db'][1]
     assert merge3({}, {'v': {'timeWatched': 1}}, {'v': {'timeWatched': 2}}, h)['v']['timeWatched'] == 2
+
+    # load skips a half-written last line, raises on any other
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / 'history.db'
+        p.write_text('{"_id":"a","videoId":"v1"}\n{"_id":"b","vid')
+        assert list(load(p, 'videoId')) == ['v1']
+        p.write_text('{"_id":"b","vid\n{"_id":"a","videoId":"v1"}\n')
+        try:
+            load(p, 'videoId')
+        except json.JSONDecodeError:
+            pass
+        else:
+            raise AssertionError('load did not raise on a broken middle line')
 
     # Machines a, b, c share one remote folder.
     with tempfile.TemporaryDirectory() as d:

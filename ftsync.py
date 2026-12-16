@@ -103,10 +103,16 @@ def load(path, key):
     docs = {}
     if not path.exists():
         return docs
-    for line in path.read_text(encoding='utf-8').splitlines():
+    lines = path.read_text(encoding='utf-8').splitlines()
+    for i, line in enumerate(lines):
         if not line.strip():
             continue
-        o = json.loads(line)
+        try:
+            o = json.loads(line)
+        except json.JSONDecodeError:
+            if i == len(lines) - 1:
+                continue  # FreeTube is still appending this line
+            raise
         if '$$indexCreated' in o:
             continue
         if o.get('$$deleted'):
