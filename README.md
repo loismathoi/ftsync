@@ -4,7 +4,7 @@ Launcher that syncs FreeTube data between machines through a synced folder, with
 
 ## Requirements
 
-- Linux with Python 3.9 or newer
+- Linux with systemd and Python 3.9 or newer
 - FreeTube installed as a Flatpak (`io.freetubeapp.FreeTube`)
 - A shared folder, kept identical on all machines by Nextcloud or a similar sync tool
 
@@ -24,9 +24,11 @@ cd ftsync
 
 `install.sh` prompts for the shared folder as an absolute path (defaults to `~/freetube-sync`) and writes it into the desktop entry. Run `install.sh` again to change it.
 
+`install.sh` also enables the systemd user unit `ftsync.path`, which starts the sync when FreeTube opens. After an update of ftsync, `install.sh` has to be run again.
+
 ## Usage
 
-FreeTube is started from the app menu or dock as before. ftsync syncs before FreeTube opens and again after it closes. A failed sync shows a desktop notification, and FreeTube starts anyway. Starting FreeTube any other way, for example with `flatpak run`, skips the sync.
+FreeTube is started from the app menu or dock as before. ftsync syncs before FreeTube opens and again after it closes. A failed sync shows a desktop notification, and FreeTube starts anyway. While FreeTube is open, its changes are uploaded every 30 minutes. Starting FreeTube any other way, for example with `flatpak run`, only skips the sync before it opens.
 
 Manual sync while FreeTube is closed, and the self-check. The manual sync uses `~/freetube-sync` and ignores what folder is specified when running `install.sh`. Can be run on another folder specifying `FTSYNC_REMOTE`, for example `FTSYNC_REMOTE=~/some_subfolder/FreeTube-sync ./ftsync.py sync`:
 
@@ -57,6 +59,8 @@ Databases of FreeTube data get saved in plain JSON to the shared folder. If that
 ## Uninstall
 
 ```sh
+systemctl --user disable --now ftsync.path
+rm ~/.config/systemd/user/ftsync.path ~/.config/systemd/user/ftsync.service
 rm ~/.local/share/applications/io.freetubeapp.FreeTube.desktop
 rm -r ~/.local/state/ftsync
 ```
