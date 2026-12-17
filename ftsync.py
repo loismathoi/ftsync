@@ -24,7 +24,9 @@ from pathlib import Path
 
 APP = 'io.freetubeapp.FreeTube'
 LOCAL = Path.home() / '.var/app' / APP / 'config/FreeTube'
-POLL = 5  # seconds between flatpak ps calls
+# seconds between flatpak ps calls. watch misses a close if FreeTube is open again
+# before the next call, then changes sync at the next push or close instead.
+POLL = 5
 PUSH_EVERY = 30 * 60  # seconds
 REMOTE = Path(os.environ.get('FTSYNC_REMOTE') or Path.home() / 'freetube-sync')
 # An empty XDG variable counts as unset, as the XDG spec says.
