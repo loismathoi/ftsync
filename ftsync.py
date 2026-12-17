@@ -18,9 +18,11 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 APP = 'io.freetubeapp.FreeTube'
+EXIT_WAIT = 30  # seconds
 LOCAL = Path.home() / '.var/app' / APP / 'config/FreeTube'
 REMOTE = Path(os.environ.get('FTSYNC_REMOTE') or Path.home() / 'freetube-sync')
 # An empty XDG variable counts as unset, as the XDG spec says.
@@ -164,15 +166,26 @@ def sync(push=False):
                 copy.unlink()
             # Push: base is what local holds, so remote news arrives at the next full sync.
             dump(base_file, local if push else merged)
-    
+
+
+def listed():
+    ps = subprocess.run(['flatpak', 'ps', '--columns=application'],
+                        capture_output=True, text=True, check=True)
+    return APP in ps.stdout.split()
+
 
 def running():
     # Electron's SingletonLock outlives a crash, flatpak ps lags behind a close.
     if not os.path.lexists(LOCAL / 'SingletonLock'):
         return False
-    ps = subprocess.run(['flatpak', 'ps', '--columns=application'],
-                        capture_output=True, text=True, check=True)
-    return APP in ps.stdout.split()
+    return listed()
+
+
+def wait_exit():
+    for _ in range(EXIT_WAIT):
+        if not listed():
+            return
+        time.sleep(1)
 
 
 def launch(args):

@@ -105,6 +105,12 @@ def test():
         on('a')
         assert ids(REMOTE / 'history.db') == ids(d / 'a/history.db') == ['v3', 'v4']
 
+    # wait_exit polls until flatpak ps no longer lists the app
+    answers = iter([True, False])
+    ftsync.listed = lambda: next(answers)
+    ftsync.wait_exit()
+    assert next(answers, None) is None
+
     print('ok')
 
 
