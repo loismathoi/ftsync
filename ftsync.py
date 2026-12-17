@@ -108,8 +108,6 @@ COLLECTIONS = {
 def load(path, key):
     """Read a NeDB file: one JSON doc per line, a later line replaces an earlier one."""
     docs = {}
-    if not path.exists():
-        return docs
     lines = path.read_text(encoding='utf-8').splitlines()
     for i, line in enumerate(lines):
         if not line.strip():
@@ -129,6 +127,14 @@ def load(path, key):
     return docs
 
 
+def load_if_exists(path, key):
+    """None if there is no file. Any other error raises: an unreachable share is not empty."""
+    try:
+        return load(path, key)
+    except FileNotFoundError:
+        return None
+
+
 def dump(path, docs):
     text = ''.join(json.dumps(o, ensure_ascii=False, separators=(',', ':')) + '\n'
                    for o in docs.values())
@@ -146,19 +152,21 @@ def sync(push=False):
         fcntl.flock(f, fcntl.LOCK_EX)
         for name, (key, conflict) in COLLECTIONS.items():
             local_file, remote_file, base_file = LOCAL / name, REMOTE / name, BASE / name
-            if not local_file.exists() and not remote_file.exists():
+            # Read each file once: a share that returns mid-sync must not count as both
+            # missing and there.
+            local = load_if_exists(local_file, key)
+            remote = load_if_exists(remote_file, key)
+            if local is None and remote is None:
                 continue  # nothing on either side, do not create empty files
-            local = load(local_file, key)
-            remote = load(remote_file, key)
-            if not local_file.exists():
+            keep = {k: v for k, v in (local or {}).items() if k in LOCAL_ONLY}
+            if local is None:
                 base = local = remote  # fresh install or lost file: adopt the shared copy
-            elif not remote_file.exists():
-                base = {}  # shared copy lost or not there yet: upload, delete nothing
+            elif remote is None:
+                base = remote = {}  # shared copy lost or not there yet: upload, delete nothing
             else:
-                base = load(base_file, key)  # no base yet: empty, so both sides merge
+                base = load_if_exists(base_file, key) or {}  # no base yet: empty, so both sides merge
             # A Nextcloud conflict copy holds this machine's upload that lost a race.
             copies = sorted(REMOTE.glob(f'{name[:-3]} (conflicted copy*).db'))
-            keep = {k: v for k, v in load(local_file, key).items() if k in LOCAL_ONLY}
             local, remote, base = ({k: v for k, v in d.items() if k not in LOCAL_ONLY}
                                    for d in (local, remote, base))
             merged = merge3(base, local, remote, conflict)

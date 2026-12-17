@@ -115,6 +115,20 @@ def test():
         on('a')
         assert ids(REMOTE / 'history.db') == ids(d / 'a/history.db') == ['v2']
 
+        # an unreachable shared file stops the sync. A symlink loop stands in for a
+        # share that is down: exists() is False, reading raises.
+        (REMOTE / 'history.db').rename(d / 'away.db')
+        (REMOTE / 'history.db').symlink_to('history.db')
+        try:
+            on('a')
+        except OSError:
+            pass
+        else:
+            raise AssertionError('sync did not raise on an unreachable shared file')
+        (d / 'away.db').replace(REMOTE / 'history.db')
+        on('a')
+        assert ids(REMOTE / 'history.db') == ids(d / 'a/history.db') == ['v2']
+
         # machine with its own data but no base merges, drops nothing
         dump(d / 'e/history.db', {'v3': v('v3')})
         on('e')
