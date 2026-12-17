@@ -1,20 +1,36 @@
 name: check
-on: [push, pull_request]
+on: [pull_request]
 jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/ruff-action@v4.1.0
-      - run: shellcheck install.sh
+      - run: shellcheck install.sh test_vm.sh
       - run: python3 test.py
-      - name: install.sh dry run
+
+  freetube:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install FreeTube
         run: |
-          export HOME=$(mktemp -d) XDG_DATA_HOME=
-          src=$HOME/.local/share/flatpak/exports/share/applications
-          mkdir -p "$src"
-          printf '[Desktop Entry]\nExec=flatpak run io.freetubeapp.FreeTube\n' >"$src/io.freetubeapp.FreeTube.desktop"
-          printf '~/kDrive/FreeTube-sync\n' | ./install.sh
-          grep -qx "Exec=env \"FTSYNC_REMOTE=$HOME/kDrive/FreeTube-sync\" python3 \"$PWD/ftsync.py\" %u" \
-              "$HOME/.local/share/applications/io.freetubeapp.FreeTube.desktop"
-          ! printf 'rel/path\n' | ./install.sh
+          sudo apt-get update
+          sudo apt-get install -y flatpak xvfb
+          sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y --noninteractive flathub io.freetubeapp.FreeTube
+      - name: Set hostname, start systemd --user
+        run: |
+          sudo hostname GitHub-VM  # required by test_vm.sh
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >>"$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >>"$GITHUB_ENV"
+      - name: Run test_vm.sh
+        run: xvfb-run ./test_vm.sh
+      - name: Test install.sh paths
+        run: |
+          echo '~/some folder' | ./install.sh
+          grep -qx "Exec=env \"FTSYNC_REMOTE=$HOME/some folder\" python3 \"$PWD/ftsync.py\" %u" \
+              ~/.local/share/applications/io.freetubeapp.FreeTube.desktop
+          ! echo 'rel/path' | ./install.sh

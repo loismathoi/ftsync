@@ -46,7 +46,7 @@ def notify(msg):
 
 
 def merge3(base, local, remote, conflict):
-    """3-way merge of dicts id -> doc; a missing doc is None. First match wins:
+    """3-way merge of dicts id -> doc; a missing doc is None. First match applies:
 
     - local == remote, or remote == base: take local
     - local == base: take remote
@@ -106,7 +106,7 @@ COLLECTIONS = {
 
 
 def load(path, key):
-    """Read a NeDB file: one JSON doc per line, later lines win."""
+    """Read a NeDB file: one JSON doc per line, a later line replaces an earlier one."""
     docs = {}
     if not path.exists():
         return docs

@@ -7,6 +7,29 @@ from pathlib import Path
 import ftsync
 from ftsync import COLLECTIONS, dump, load, merge3
 
+# Every way one entry can differ between two machines. Numbers are versions, None
+# is a missing entry. If both sides changed it, history and searches keep the
+# later version, everything else keeps the one on this machine.
+MERGE_CASES = [
+    # case                          base  local  remote  keep-newer  keep-local
+    ('unchanged',                   1,    1,     1,      1,          1),
+    ('added-here',                  None, 1,     None,   1,          1),
+    ('added-there',                 None, None,  1,      1,          1),
+    ('added-both-same',             None, 1,     1,      1,          1),
+    ('added-both-later-here',       None, 2,     1,      2,          2),
+    ('added-both-later-there',      None, 1,     2,      2,          1),
+    ('changed-here',                1,    2,     1,      2,          2),
+    ('changed-there',               1,    1,     2,      2,          2),
+    ('changed-both-same',           1,    2,     2,      2,          2),
+    ('changed-both-later-here',     1,    3,     2,      3,          3),
+    ('changed-both-later-there',    1,    2,     3,      3,          2),
+    ('removed-here',                1,    None,  1,      None,       None),
+    ('removed-there',               1,    1,     None,   None,       None),
+    ('removed-both',                1,    None,  None,   None,       None),
+    ('removed-here-changed-there',  1,    None,  2,      2,          2),
+    ('changed-here-removed-there',  1,    2,     None,   2,          2),
+]
+
 
 def test():
     s = lambda *ids: {'_id': 'allChannels', 'lastUpdatedAt': 0,
@@ -15,11 +38,11 @@ def test():
     m = merge3({'p': s('a', 'b')}, {'p': s('a', 'c')}, {'p': s('b', 'd')}, f)
     assert [x['id'] for x in m['p']['subscriptions']] == ['c', 'd'], m
 
-    # removal on one side propagates, untouched side adopts it
-    assert merge3({'x': 1, 'y': 2}, {'x': 1}, {'x': 1, 'y': 2}, None) == {'x': 1}
-
-    # edit beats deletion
-    assert merge3({'x': 1}, {}, {'x': 2}, None) == {'x': 2}
+    doc = lambda n: {} if n is None else {'x': {'timeWatched': n}}
+    for case, base, local, remote, keep_newer, keep_local in MERGE_CASES:
+        for conflict, want in ((COLLECTIONS['history.db'][1], keep_newer),
+                               (COLLECTIONS['settings.db'][1], keep_local)):
+            assert merge3(doc(base), doc(local), doc(remote), conflict) == doc(want), case
 
     # no base: the same video in both copies is one item, local duplicates stay
     pl = lambda *v: {'_id': 'favorites', 'lastUpdatedAt': 0,
@@ -34,9 +57,6 @@ def test():
                COLLECTIONS['playlists.db'][1])
     assert [x['videoId'] for x in m['f']['videos']] == ['a', 'c'], m
     assert [x['videoId'] for x in m['g']['videos']] == ['a', 'b'], m
-
-    h = COLLECTIONS['history.db'][1]
-    assert merge3({}, {'v': {'timeWatched': 1}}, {'v': {'timeWatched': 2}}, h)['v']['timeWatched'] == 2
 
     # load skips a half-written last line, raises on any other
     with tempfile.TemporaryDirectory() as d:
