@@ -3,6 +3,7 @@
 
 Usage: ftsync.py [URL]   sync, run FreeTube, sync again
        ftsync.py sync    sync only (FreeTube must be closed)
+       ftsync.py watch   while FreeTube runs: upload every 30 minutes, sync after it
 
 Each sync is a 3-way merge of the local FreeTube data, the shared copy in
 $FTSYNC_REMOTE or ~/freetube-sync (the remote), and the state of the last
@@ -22,8 +23,9 @@ import time
 from pathlib import Path
 
 APP = 'io.freetubeapp.FreeTube'
-EXIT_WAIT = 30  # seconds
 LOCAL = Path.home() / '.var/app' / APP / 'config/FreeTube'
+POLL = 5  # seconds between flatpak ps calls
+PUSH_EVERY = 30 * 60  # seconds
 REMOTE = Path(os.environ.get('FTSYNC_REMOTE') or Path.home() / 'freetube-sync')
 # An empty XDG variable counts as unset, as the XDG spec says.
 BASE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') / 'ftsync'
@@ -182,10 +184,11 @@ def running():
 
 
 def wait_exit():
-    for _ in range(EXIT_WAIT):
+    for _ in range(PUSH_EVERY // POLL):
         if not listed():
-            return
-        time.sleep(1)
+            return True
+        time.sleep(POLL)
+    return False
 
 
 def launch(args):
@@ -193,11 +196,20 @@ def launch(args):
                    check=False)
 
 
-def safe_sync():
+def safe_sync(push=False):
     try:
-        sync()
+        sync(push)
     except Exception as e:  # noqa: BLE001  a failed sync must not block FreeTube
         notify(repr(e))
+
+
+def watch():
+    if not running():
+        return
+    safe_sync(push=True)
+    while not wait_exit():
+        safe_sync(push=True)
+    safe_sync()
 
 
 if __name__ == '__main__':
@@ -208,6 +220,8 @@ if __name__ == '__main__':
         if running():
             raise SystemExit('close FreeTube first')
         sync()
+    elif args == ['watch']:
+        watch()
     else:
         # Already running: launch only hands args to the open window.
         if running():

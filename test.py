@@ -105,11 +105,21 @@ def test():
         on('a')
         assert ids(REMOTE / 'history.db') == ids(d / 'a/history.db') == ['v3', 'v4']
 
-    # wait_exit polls until flatpak ps no longer lists the app
-    answers = iter([True, False])
+    # wait_exit tells an exit from a timeout, here after 2 polls
+    ftsync.PUSH_EVERY, ftsync.POLL = 2, 1
     ftsync.listed = lambda: next(answers)
-    ftsync.wait_exit()
-    assert next(answers, None) is None
+    answers = iter([True, False])
+    assert ftsync.wait_exit()
+    answers = iter([True, True])
+    assert not ftsync.wait_exit()
+
+    # watch pushes on open and after each timeout, full sync after the exit
+    pushes = []
+    ftsync.sync = pushes.append
+    ftsync.running = lambda: True
+    answers = iter([True, True, True, False])
+    ftsync.watch()
+    assert pushes == [True, True, False], pushes
 
     print('ok')
 
