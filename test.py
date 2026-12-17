@@ -90,6 +90,11 @@ def test():
         on('a')
         assert ids(REMOTE / 'history.db') == ids(d / 'a/history.db') == ['v2']
 
+        # a lost shared file is restored, not deleted everywhere
+        (REMOTE / 'history.db').unlink()
+        on('a')
+        assert ids(REMOTE / 'history.db') == ids(d / 'a/history.db') == ['v2']
+
         # machine with its own data but no base merges, drops nothing
         dump(d / 'e/history.db', {'v3': v('v3')})
         on('e')

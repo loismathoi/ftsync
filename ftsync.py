@@ -150,6 +150,8 @@ def sync(push=False):
             remote = load(remote_file, key)
             if not local_file.exists():
                 base = local = remote  # fresh install or lost file: adopt the shared copy
+            elif not remote_file.exists():
+                base = {}  # shared copy lost or not there yet: upload, delete nothing
             else:
                 base = load(base_file, key)  # no base yet: empty, so both sides merge
             # A Nextcloud conflict copy holds this machine's upload that lost a race.
