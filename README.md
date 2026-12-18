@@ -1,69 +1,48 @@
-# ftsync
+# FreeTube Sync
 
-Launcher that syncs FreeTube data between machines through a synced folder, with a 3-way merge so removals propagate.
+ftsync is a launcher that syncs FreeTube data between devices through a shared folder. It uses a 3-way merge so removals are detected and propagate.
 
-## Requirements
+<sub>Jump to [install](#installing)</sub> 
 
-- Linux with systemd and Python 3.9 or newer
-- FreeTube installed as a Flatpak (`io.freetubeapp.FreeTube`)
-- A shared folder, kept identical on all machines by Nextcloud or a similar sync tool
+## How it works
 
-Other FreeTube install types are currently not supported.
+*Insert fancy graphic*
 
-## Installation
+## Installing
+### Prerequisites
+Required on all machines that *partake in the sync* ? *should share their history etc*. 
+- Linux with `systemd`
+- Python 3.9+
+- FreeTube installed as flatpak (`io.freetubeapp.FreeTube`), other install types coming Soon&trade;
+- Some way to keep a folder identical on multiple machines
 
-On every machine that should sync:
+For the last one Up- and Downloads to and from the share should happen relatively fast and responsively to prevent file conflicts. Nextcloud worked well for me, as did a samba share on a Pi. Just keep in mind that the shared folder holds all synced FreeTube data as unencrypted JSON, readable by anyone with access to the folder or the server that stores it.
 
+Then, on every machine that should be synced:
 ```sh
 git clone https://github.com/loismathoi/ftsync
 cd ftsync
 ./install.sh
 ```
+The install script overrides FreeTube's desktop entry and points it at `ftsync.py`. The desktop entry currently refers to the cloned folder, so the clone has to stay where it is.
 
-`install.sh` copies FreeTube's desktop entry into `~/.local/share/applications` and points it at `ftsync.py`. The entry refers to the cloned folder, so the clone has to stay where it is.
+It prompts for the ABSOLUTE path of the shared folder. Currently you have to run `install.sh` again to change it. It then creates two systemd user units, which start the sync when FreeTube opens. While FreeTube is open, its changes are uploaded every 30 minutes (`PUSH_EVERY` in `ftsync.py`). *Last sentence may be too much? or move to USAGE*
 
-`install.sh` prompts for the shared folder as an absolute path (defaults to `~/freetube-sync`) and writes it into the desktop entry. Run `install.sh` again to change it.
-
-`install.sh` also enables the systemd user unit `ftsync.path`, which starts the sync when FreeTube opens. After an update of ftsync, `install.sh` has to be run again.
+### Initial sync
+*short description of what happens on initial sync, with share filled/blank and/or new/configured FT install*
 
 ## Usage
+*short explanation of what you can do with helper functions and what flags are needed. Maybe configuration changes that can be done in `ftsync`?*
 
-FreeTube is started from the app menu or dock as before. ftsync syncs before FreeTube opens and again after it closes. A failed sync shows a desktop notification, and FreeTube starts anyway. While FreeTube is open, its changes are uploaded every 30 minutes. Starting FreeTube any other way, for example with `flatpak run`, only skips the sync before it opens.
-
-Manual sync while FreeTube is closed, and the self-check. The manual sync uses `~/freetube-sync` and ignores what folder is specified when running `install.sh`. Can be run on another folder specifying `FTSYNC_REMOTE`, for example `FTSYNC_REMOTE=~/some_subfolder/FreeTube-sync ./ftsync.py sync`:
-
-```sh
-./ftsync.py sync
-./test.py
-```
-
-### What gets synced
-
-Profiles with their subscriptions, playlists, watch history, search history and settings.
-
-### First sync on a machine
-
-A fresh FreeTube install gets the shared data before FreeTube starts for the first time. A machine that already has FreeTube data merges it with the shared copy instead. That first merge removes nothing:
-
-- Settings: where both differ, the joining machine's values are kept.
-- Profiles: subscriptions from both are combined; name and colors come from the joining machine.
-- Playlists: videos from both are combined, and a video in the same playlist on both sides appears once. Name and description come from the side edited last.
-- Watch history and search history: combined; for the same video, the later watch is kept.
-
-The state of each machine's last sync lives in `~/.local/state/ftsync`. It lets the merge tell a removal on one machine from an addition on another, and it is never shared.
-
-## Security
-
-Databases of FreeTube data get saved in plain JSON to the shared folder. If that folder is exposed on the network, make sure it's secured/encrypted accordingly.
-
-## Uninstall
-
+## Uninstalling
 ```sh
 ./uninstall.sh
 ```
 
-`uninstall.sh` stops and removes the systemd units, the desktop entry and the sync state in `~/.local/state/ftsync`. The original FreeTube entry restores itself. FreeTube's data stays untouched. `uninstall.sh` asks before deleting the `.db` files in the shared folder. Other machines running ftsync upload theirs again at their next sync.
+`uninstall.sh` stops and removes the systemd units, the desktop entry and the sync state in `~/.local/state/ftsync`. The original FreeTube entry restores itself. FreeTube's data stays untouched. `uninstall.sh` asks before deleting the `.db` files in the shared folder. Other machines running ftsync upload theirs again with their next sync.
+
+## Contributing
+*Open to PRs and Issues*
 
 ## License
-
-MIT, see [LICENSE](LICENSE).
+MIT, see [License](LICENSE).
