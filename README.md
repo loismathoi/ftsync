@@ -59,13 +59,10 @@ Databases of FreeTube data get saved in plain JSON to the shared folder. If that
 ## Uninstall
 
 ```sh
-systemctl --user disable --now ftsync.path
-rm ~/.config/systemd/user/ftsync.path ~/.config/systemd/user/ftsync.service
-rm ~/.local/share/applications/io.freetubeapp.FreeTube.desktop
-rm -r ~/.local/state/ftsync
+./uninstall.sh
 ```
 
-The original FreeTube entry restores itself. FreeTube's data and the shared folder stay untouched.
+`uninstall.sh` stops and removes the systemd units, the desktop entry and the sync state in `~/.local/state/ftsync`. The original FreeTube entry restores itself. FreeTube's data stays untouched. `uninstall.sh` asks before deleting the `.db` files in the shared folder. Other machines running ftsync upload theirs again at their next sync.
 
 ## License
 

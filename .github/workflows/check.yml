@@ -6,7 +6,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/ruff-action@v4.1.0
-      - run: shellcheck install.sh test_vm.sh
+      - run: shellcheck install.sh uninstall.sh test_vm.sh
       - run: python3 test.py
 
   freetube:
@@ -28,9 +28,15 @@ jobs:
           echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >>"$GITHUB_ENV"
       - name: Run test_vm.sh
         run: xvfb-run ./test_vm.sh
+      - name: Test uninstall.sh
+        run: |
+          echo y | ./uninstall.sh
+          test "$(systemctl --user is-active ftsync.path)" = inactive
+          test -z "$(ls ~/.config/systemd/user/ftsync.* ~/.local/share/applications/io.freetubeapp.FreeTube.desktop ~/.local/state/ftsync ~/shared/*.db 2>/dev/null)"
+          ./uninstall.sh
       - name: Test install.sh paths
         run: |
           echo '~/some folder' | ./install.sh
           grep -qx "Exec=env \"FTSYNC_REMOTE=$HOME/some folder\" python3 \"$PWD/ftsync.py\" %u" \
               ~/.local/share/applications/io.freetubeapp.FreeTube.desktop
-          ! echo 'rel/path' | ./install.sh
+          if echo 'rel/path' | ./install.sh; then exit 1; fi
