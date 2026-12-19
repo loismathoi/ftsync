@@ -2,8 +2,6 @@
 
 ftsync is a launcher that syncs FreeTube data between devices through a shared folder. It uses a 3-way merge so removals are detected and propagate.
 
-<sub>Jump to [install](#installing)</sub> 
-
 ## How it works
 
 Every sync compares three versions: the local data, the shared copy, and a copy of the local state from the last sync. The last one tells an addition on one machine from a removal on the other.
@@ -11,7 +9,7 @@ Every sync compares three versions: the local data, the shared copy, and a copy 
 | FreeTube state | Action |
 |---|---|
 | FreeTube is started from the app menu | full sync, then FreeTube opens |
-| FreeTube is open | local changes are uploaded when it opens and every 30 minutes |
+| FreeTube is open | local changes are uploaded every 30 minutes |
 | FreeTube closes | full sync |
 
 Profiles with their subscriptions, playlists, watch history, search history and settings are synced.
@@ -36,7 +34,7 @@ cd ftsync
 ```
 The install script overrides FreeTube's desktop entry and points it at `ftsync.py`. The desktop entry and the systemd service currently refer to the cloned folder, so the clone has to stay where it is.
 
-It prompts for the absolute path of the shared folder, `~/folder` works too. Enter takes the default `~/freetube-sync`. Currently you have to run `install.sh` again to change it. It then creates two systemd user units, which start the sync when FreeTube opens.
+It prompts for the absolute path of the shared folder, `~/folder` works too. Defaults to `~/freetube-sync`. Currently you have to run `install.sh` again to change it. It then creates two systemd user units, which start the sync.
 
 ### Initial sync
 | | Shared folder empty | Shared folder has data |
