@@ -78,4 +78,5 @@ EOF
 systemctl --user daemon-reload
 systemctl --user enable ftsync.path
 systemctl --user restart ftsync.path
+systemctl --user try-restart ftsync.service
 echo "installed $UNITS/ftsync.path and ftsync.service"

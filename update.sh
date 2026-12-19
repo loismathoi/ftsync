@@ -21,6 +21,4 @@ git pull --ff-only
 
 printf '%s\n' "$remote" | ./install.sh
 
-systemctl --user try-restart ftsync.service
-
 echo "update successful"
