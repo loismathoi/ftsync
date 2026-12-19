@@ -34,6 +34,12 @@ It prompts for the ABSOLUTE path of the shared folder. Currently you have to run
 ## Usage
 *short explanation of what you can do with helper functions and what flags are needed. Maybe configuration changes that can be done in `ftsync`?*
 
+## Updateing
+```sh
+./update.sh
+```
+Update script pulls from main, updates all systemd units and restarts them, without having to type in shared folder again.
+
 ## Uninstalling
 ```sh
 ./uninstall.sh
