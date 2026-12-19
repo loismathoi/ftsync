@@ -6,7 +6,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/ruff-action@v4.1.0
-      - run: shellcheck install.sh uninstall.sh test_vm.sh
+      - run: shellcheck install.sh uninstall.sh update.sh test_vm.sh
       - run: python3 test.py
 
   freetube:
@@ -36,7 +36,20 @@ jobs:
           ./uninstall.sh
       - name: Test install.sh paths
         run: |
-          echo '~/some folder' | ./install.sh
-          grep -qx "Exec=env \"FTSYNC_REMOTE=$HOME/some folder\" python3 \"$PWD/ftsync.py\" %u" \
+          echo '~/freetube share' | ./install.sh
+          grep -qx "Exec=env \"FTSYNC_REMOTE=$HOME/freetube share\" python3 \"$PWD/ftsync.py\" %u" \
               ~/.local/share/applications/io.freetubeapp.FreeTube.desktop
           if echo 'rel/path' | ./install.sh; then exit 1; fi
+      - name: Test update.sh
+        run: |
+          git switch -c ci
+          git clone . ~/clone
+          git -c user.name=ci -c user.email=ci@localhost commit --allow-empty -m new
+          mkdir -p ~/.local/state/ftsync
+          touch ~/.local/state/ftsync/keep
+          ~/clone/update.sh
+          test "$(git -C ~/clone rev-parse HEAD)" = "$(git rev-parse HEAD)"
+          grep -qx "Exec=env \"FTSYNC_REMOTE=$HOME/freetube share\" python3 \"$HOME/clone/ftsync.py\" %u" \
+              ~/.local/share/applications/io.freetubeapp.FreeTube.desktop
+          test -e ~/.local/state/ftsync/keep
+          systemctl --user is-active ftsync.path
