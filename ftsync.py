@@ -178,7 +178,7 @@ def sync(push=False):
     BASE.mkdir(parents=True, exist_ok=True)
     with open(BASE / 'lock', 'w') as f:
         fcntl.flock(f, fcntl.LOCK_EX)
-        for name, (key, _) in COLLECTIONS.items():
+        for name, (key, conflict) in COLLECTIONS.items():
             local_file, remote_file, base_file = LOCAL / name, REMOTE / name, BASE / name
             # Read each file once: a share that returns mid-sync must not count as both
             # missing and there.
