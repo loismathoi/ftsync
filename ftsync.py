@@ -135,6 +135,27 @@ def load_if_exists(path, key):
         return None
 
 
+def prepare_base():
+    """Under the sync lock, keep only snapshots belonging to this shared folder."""
+    remote = REMOTE.resolve()
+    if BASE.resolve() in (remote, LOCAL.resolve()):
+        raise ValueError('Sync state must be separate from the local and shared data')
+    marker = BASE / 'remote'
+    try:
+        if marker.read_text(encoding='utf-8') == str(remote):
+            return
+    except FileNotFoundError:
+        pass
+
+    # Invalidate even collections missing on both sides. An interrupted switch
+    # must never leave the new folder tagged with the previous folder's data.
+    for name in COLLECTIONS:
+        (BASE / name).unlink(missing_ok=True)
+    tmp = BASE / 'remote~'
+    tmp.write_text(str(remote), encoding='utf-8')
+    tmp.replace(marker)
+
+
 def dump(path, docs):
     text = ''.join(json.dumps(o, ensure_ascii=False, separators=(',', ':')) + '\n'
                    for o in docs.values())
@@ -150,6 +171,7 @@ def sync(push=False):
     BASE.mkdir(parents=True, exist_ok=True)
     with open(BASE / 'lock', 'w') as f:
         fcntl.flock(f, fcntl.LOCK_EX)
+        prepare_base()
         for name, (key, conflict) in COLLECTIONS.items():
             local_file, remote_file, base_file = LOCAL / name, REMOTE / name, BASE / name
             # Read each file once: a share that returns mid-sync must not count as both

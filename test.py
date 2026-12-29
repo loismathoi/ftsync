@@ -71,6 +71,43 @@ def test():
         else:
             raise AssertionError('load did not raise on a broken middle line')
 
+    # A base from a different shared folder must not turn additions into removals.
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        ftsync.BASE, ftsync.LOCAL = d / 'state', d / 'local'
+        ftsync.REMOTE = d / 'first'
+        history = ftsync.LOCAL / 'history.db'
+        mine = {'mine': {'_id': '1', 'videoId': 'mine'}}
+        other = {'other': {'_id': '2', 'videoId': 'other'}}
+        dump(history, mine)
+        ftsync.sync()
+        (ftsync.BASE / 'keep').touch()
+        dump(ftsync.BASE / 'search-history.db', mine)
+
+        ftsync.REMOTE = d / 'second folder'
+        shared = ftsync.REMOTE / 'history.db'
+        dump(shared, other)
+        ftsync.sync()
+        assert load(history, 'videoId') == load(shared, 'videoId') == mine | other
+        assert load(d / 'first/history.db', 'videoId') == mine
+        assert (ftsync.BASE / 'keep').exists()
+        assert not (ftsync.BASE / 'search-history.db').exists()
+
+        # Once the new folder has a base, real removals propagate again.
+        dump(shared, other)
+        ftsync.sync()
+        assert load(history, 'videoId') == other
+
+        # A misconfigured state directory must never erase a user's databases.
+        ftsync.BASE = ftsync.REMOTE
+        try:
+            ftsync.sync()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('sync accepted the shared folder as its state')
+        assert load(shared, 'videoId') == other
+
     # Machines a, b, c share one remote folder.
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
