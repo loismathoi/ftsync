@@ -14,7 +14,6 @@ install before FreeTube's first start.
 
 Only the Flatpak install is supported.
 """
-import fcntl
 import json
 import os
 import subprocess
@@ -146,7 +145,36 @@ def dump(path, docs):
     tmp.replace(path)
 
 
+def merge_collection(name, base, local, remote, copies=(), push=False):
+    """Return the local, shared and base snapshots to write, or None to skip.
+
+    A missing file is None, an empty file is {}. A push leaves the open
+    FreeTube database alone and records what it holds as the next base.
+    """
+    if local is None and remote is None:
+        return None
+    keep = {k: v for k, v in (local or {}).items() if k in LOCAL_ONLY}
+    if local is None:
+        base = local = remote  # fresh install or lost file: adopt the shared copy
+    elif remote is None:
+        base = remote = {}  # shared copy lost or not there yet: upload, delete nothing
+
+    def shared(docs):
+        return {k: v for k, v in docs.items() if k not in LOCAL_ONLY}
+
+    _, conflict = COLLECTIONS[name]
+    base, local = shared(base or {}), shared(local)
+    merged = merge3(base, local, shared(remote), conflict)
+    for copy in copies:
+        # A losing upload may already be in our base. Missing from either
+        # snapshot does not mean deleted, so combine them like a first sync.
+        merged = merge3({}, merged, shared(copy), conflict)
+    return (None if push else merged | keep), merged, (local if push else merged)
+
+
 def sync(push=False):
+    import fcntl
+
     BASE.mkdir(parents=True, exist_ok=True)
     with open(BASE / 'lock', 'w') as f:
         fcntl.flock(f, fcntl.LOCK_EX)
@@ -156,30 +184,22 @@ def sync(push=False):
             # missing and there.
             local = load_if_exists(local_file, key)
             remote = load_if_exists(remote_file, key)
-            if local is None and remote is None:
-                continue  # nothing on either side, do not create empty files
-            keep = {k: v for k, v in (local or {}).items() if k in LOCAL_ONLY}
-            if local is None:
-                base = local = remote  # fresh install or lost file: adopt the shared copy
-            elif remote is None:
-                base = remote = {}  # shared copy lost or not there yet: upload, delete nothing
-            else:
-                base = load_if_exists(base_file, key) or {}  # no base yet: empty, so both sides merge
-            # A Nextcloud conflict copy holds this machine's upload that lost a race.
+            base = None
+            if local is not None and remote is not None:
+                base = load_if_exists(base_file, key)
             copies = sorted(REMOTE.glob(f'{name[:-3]} (conflicted copy*).db'))
-            local, remote, base = ({k: v for k, v in d.items() if k not in LOCAL_ONLY}
-                                   for d in (local, remote, base))
-            merged = merge3(base, local, remote, conflict)
-            for copy in copies:
-                merged = merge3(base, merged, load(copy, key), conflict)
-            # Base last: a sync cut short anywhere before it merges again correctly.
-            if not push:  # FreeTube holds it in memory and would overwrite it
-                dump(local_file, merged | keep)
-            dump(remote_file, merged)
+            result = merge_collection(name, base, local, remote,
+                                      (load(copy, key) for copy in copies), push)
+            if result is None:
+                continue
+            to_local, to_remote, to_base = result
+            if to_local is not None:
+                dump(local_file, to_local)
+            dump(remote_file, to_remote)
             for copy in copies:
                 copy.unlink()
-            # Push: base is what local holds, so remote news arrives at the next full sync.
-            dump(base_file, local if push else merged)
+            # Base last: a sync cut short anywhere before it merges again correctly.
+            dump(base_file, to_base)
 
 
 def listed():

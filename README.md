@@ -52,6 +52,8 @@ A fresh FreeTube install gets the shared data before FreeTube starts for the fir
 
 The state of each machine's last sync lives in `~/.local/state/ftsync`. It lets the merge tell a removal on one machine from an addition on another, and it is never shared.
 
+If Nextcloud saves a `(conflicted copy ...).db` file after simultaneous uploads, ftsync merges its entries back in like a first sync, then removes the copy. This keeps additions from both machines, but can bring back an entry deleted since the copy was made.
+
 ## Security
 
 Databases of FreeTube data get saved in plain JSON to the shared folder. If that folder is exposed on the network, make sure it's secured/encrypted accordingly.
