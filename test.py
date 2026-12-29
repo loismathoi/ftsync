@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 import ftsync
-from ftsync import COLLECTIONS, dump, load, merge3
+from ftsync import dump, load, merge_collection
 
 # Every way one entry can differ between two machines. Numbers are versions, None
 # is a missing entry. If both sides changed it, history and searches keep the
@@ -31,32 +31,55 @@ MERGE_CASES = [
 ]
 
 
-def test():
+def test_merge():
     s = lambda *ids: {'_id': 'allChannels', 'lastUpdatedAt': 0,
                       'subscriptions': [{'id': i} for i in ids]}
-    f = COLLECTIONS['profiles.db'][1]
-    m = merge3({'p': s('a', 'b')}, {'p': s('a', 'c')}, {'p': s('b', 'd')}, f)
+    _, m, _ = merge_collection('profiles.db', {'p': s('a', 'b')},
+                               {'p': s('a', 'c')}, {'p': s('b', 'd')})
     assert [x['id'] for x in m['p']['subscriptions']] == ['c', 'd'], m
 
     doc = lambda n: {} if n is None else {'x': {'timeWatched': n}}
     for case, base, local, remote, keep_newer, keep_local in MERGE_CASES:
-        for conflict, want in ((COLLECTIONS['history.db'][1], keep_newer),
-                               (COLLECTIONS['settings.db'][1], keep_local)):
-            assert merge3(doc(base), doc(local), doc(remote), conflict) == doc(want), case
+        for name, want in (('history.db', keep_newer), ('settings.db', keep_local)):
+            result = merge_collection(name, doc(base), doc(local), doc(remote))
+            assert result == (doc(want),) * 3, case
+
+    a, b = doc(1), {'y': {'timeWatched': 2}}
+    both = a | b
+    for case, base, local, remote, copies, push, want in [
+        ('no-files', a, None, None, [], False, None),
+        ('no-local', a, None, b, [], False, (b, b, b)),
+        ('no-remote', a, a, None, [], False, (a, a, a)),
+        ('no-base', None, a, b, [], False, (both, both, both)),
+        ('empty-remote', a, a, {}, [], False, ({}, {}, {})),
+        ('push', a, a, b, [], True, (None, b, a)),
+        ('copy-no-base', None, a, a, [b], False, (both, both, both)),
+    ]:
+        result = merge_collection('history.db', base, local, remote, copies, push)
+        assert result == want, (case, result)
+
+    bounds = {'bounds': {'value': 'here'}}
+    other = {'bounds': {'value': 'there'}}
+    assert merge_collection('settings.db', None, bounds, other) == (bounds, {}, {})
+    assert merge_collection('settings.db', None, bounds, other, push=True) == (None, {}, {})
 
     # no base: the same video in both copies is one item, local duplicates stay
     pl = lambda *v: {'_id': 'favorites', 'lastUpdatedAt': 0,
                      'videos': [{'videoId': i, 'playlistItemId': p} for i, p in v]}
-    m = merge3({}, {'f': pl(('a', 'l1'), ('a', 'l2'), ('b', 'l3'))},
-               {'f': pl(('a', 'r1'), ('c', 'r2'))}, COLLECTIONS['playlists.db'][1])
+    _, m, _ = merge_collection('playlists.db', {}, {'f': pl(('a', 'l1'), ('a', 'l2'), ('b', 'l3'))},
+                               {'f': pl(('a', 'r1'), ('c', 'r2'))})
     assert [x['playlistItemId'] for x in m['f']['videos']] == ['l1', 'l2', 'l3', 'r2'], m
 
     # one video in two different playlists stays in both
-    m = merge3({}, {'f': pl(('a', 'l1')), 'g': pl(('a', 'l2'), ('b', 'l3'))},
-               {'f': pl(('a', 'r1'), ('c', 'r2')), 'g': pl(('a', 'r3'))},
-               COLLECTIONS['playlists.db'][1])
+    _, m, _ = merge_collection('playlists.db', {},
+                               {'f': pl(('a', 'l1')), 'g': pl(('a', 'l2'), ('b', 'l3'))},
+                               {'f': pl(('a', 'r1'), ('c', 'r2')), 'g': pl(('a', 'r3'))})
     assert [x['videoId'] for x in m['f']['videos']] == ['a', 'c'], m
     assert [x['videoId'] for x in m['g']['videos']] == ['a', 'b'], m
+
+
+def test():
+    test_merge()
 
     # load skips a half-written last line, raises on any other
     with tempfile.TemporaryDirectory() as d:
