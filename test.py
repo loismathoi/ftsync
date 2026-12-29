@@ -37,6 +37,9 @@ def test_merge():
     _, m, _ = merge_collection('profiles.db', {'p': s('a', 'b')},
                                {'p': s('a', 'c')}, {'p': s('b', 'd')})
     assert [x['id'] for x in m['p']['subscriptions']] == ['c', 'd'], m
+    profile = {'p': s('a')}
+    _, m, _ = merge_collection('profiles.db', profile, profile, {'p': s('b')}, [profile])
+    assert [x['id'] for x in m['p']['subscriptions']] == ['b', 'a'], m
 
     doc = lambda n: {} if n is None else {'x': {'timeWatched': n}}
     for case, base, local, remote, keep_newer, keep_local in MERGE_CASES:
@@ -54,6 +57,10 @@ def test_merge():
         ('empty-remote', a, a, {}, [], False, ({}, {}, {})),
         ('push', a, a, b, [], True, (None, b, a)),
         ('copy-no-base', None, a, a, [b], False, (both, both, both)),
+        ('lost-upload', a, a, b, [a], False, (both, both, both)),
+        ('lost-local', a, None, b, [a], False, (both, both, both)),
+        ('push-with-copy', a, a, b, [a], True, (None, both, a)),
+        ('multiple-copies', a, a, b, [a, doc(2)], False, (doc(2) | b,) * 3),
     ]:
         result = merge_collection('history.db', base, local, remote, copies, push)
         assert result == want, (case, result)
@@ -62,6 +69,7 @@ def test_merge():
     other = {'bounds': {'value': 'there'}}
     assert merge_collection('settings.db', None, bounds, other) == (bounds, {}, {})
     assert merge_collection('settings.db', None, bounds, other, push=True) == (None, {}, {})
+    assert merge_collection('settings.db', None, {}, {}, [other]) == ({}, {}, {})
 
     # no base: the same video in both copies is one item, local duplicates stay
     pl = lambda *v: {'_id': 'favorites', 'lastUpdatedAt': 0,
@@ -166,6 +174,23 @@ def test():
         assert ids(d / 'a/history.db') == ['v2', 'v4']
         on('a')
         assert ids(REMOTE / 'history.db') == ids(d / 'a/history.db') == ['v3', 'v4']
+
+        # Nextcloud moves this machine's upload aside and installs another machine's version.
+        for missing in (False, True):
+            machine = f'race-{missing}'
+            shared = ftsync.REMOTE = d / f'cloud-{missing}'
+            history = d / machine / 'history.db'
+            dump(history, {'v1': v('v1'), 'from-a': v('from-a')})
+            on(machine)
+            copy = shared / 'history (conflicted copy 2026-12-18).db'
+            (shared / 'history.db').rename(copy)
+            dump(shared / 'history.db', {'v1': v('v1'), 'from-b': v('from-b')})
+            if missing:
+                history.unlink()
+            on(machine)
+            assert not copy.exists()
+            assert ids(history) == ids(shared / 'history.db') == ['from-a', 'from-b', 'v1']
+            assert ids(ftsync.BASE / 'history.db') == ids(history)
 
     # wait_exit tells an exit from a timeout, here after 2 polls
     ftsync.PUSH_EVERY, ftsync.POLL = 2, 1

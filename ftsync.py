@@ -166,7 +166,9 @@ def merge_collection(name, base, local, remote, copies=(), push=False):
     base, local = shared(base or {}), shared(local)
     merged = merge3(base, local, shared(remote), conflict)
     for copy in copies:
-        merged = merge3(base, merged, copy, conflict)
+        # A losing upload may already be in our base. Missing from either
+        # snapshot does not mean deleted, so combine them like a first sync.
+        merged = merge3({}, merged, shared(copy), conflict)
     return (None if push else merged | keep), merged, (local if push else merged)
 
 
