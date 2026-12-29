@@ -5,8 +5,15 @@ set -eu
 REPO="$(cd "$(dirname "$0")" && pwd)"
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+BASE="${XDG_STATE_HOME:-$HOME/.local/state}/ftsync"
 ENTRY="io.freetubeapp.FreeTube.desktop"
-DEFAULT_REMOTE="$HOME/freetube-sync"
+
+# Keep the installed folder when updating, including with stdin closed.
+installed=""
+if [ -f "$UNITS/ftsync.service" ]; then
+    installed="$(sed -n 's/^Environment="FTSYNC_REMOTE=\(.*\)"$/\1/p' "$UNITS/ftsync.service")"
+fi
+DEFAULT_REMOTE="${installed:-$HOME/freetube-sync}"
 
 # Ask for the shared folder, Enter takes the default
 printf 'Shared folder [%s]: ' "$DEFAULT_REMOTE"
@@ -39,6 +46,13 @@ done
 if [ -z "$src" ]; then
     echo "no FreeTube Flatpak found, install io.freetubeapp.FreeTube first" >&2
     exit 1
+fi
+
+# Tag pre-upgrade snapshots before overwriting the only record of their folder.
+# A newer sync may already have recorded a different folder via FTSYNC_REMOTE.
+if [ -n "$installed" ] && [ -d "$BASE" ] && [ ! -e "$BASE/remote" ]; then
+    previous="$(realpath -m -- "$installed")"
+    (set -C; printf '%s' "$previous" >"$BASE/remote")
 fi
 
 # Copy the entry with ftsync.py as its start command

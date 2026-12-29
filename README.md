@@ -22,9 +22,9 @@ cd ftsync
 
 `install.sh` copies FreeTube's desktop entry into `~/.local/share/applications` and points it at `ftsync.py`. The entry refers to the cloned folder, so the clone has to stay where it is.
 
-`install.sh` prompts for the shared folder as an absolute path (defaults to `~/freetube-sync`) and writes it into the desktop entry. Run `install.sh` again to change it.
+`install.sh` prompts for the shared folder as an absolute path and writes it into the desktop entry. Press Enter to keep the current folder, or to use `~/freetube-sync` on first install. Run `install.sh` again to change it.
 
-`install.sh` also enables the systemd user unit `ftsync.path`, which starts the sync when FreeTube opens. After an update of ftsync, `install.sh` has to be run again.
+`install.sh` also enables the systemd user unit `ftsync.path`, which starts the sync when FreeTube opens. To update ftsync without a prompt, run `git pull --ff-only && ./install.sh </dev/null` in the cloned folder.
 
 ## Usage
 
@@ -36,6 +36,8 @@ Manual sync while FreeTube is closed, and the self-check. The manual sync uses `
 ./ftsync.py sync
 ./test.py
 ```
+
+Switching to a different shared folder starts a first merge, even when you set `FTSYNC_REMOTE` manually. The old shared folder stays untouched. The next sync with the same folder propagates removals again.
 
 ### What gets synced
 
