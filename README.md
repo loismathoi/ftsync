@@ -1,6 +1,6 @@
 # FreeTube Sync
 
-ftsync is a launcher that syncs FreeTube data between devices through a shared folder. It uses a 3-way merge so removals are detected and propagate.
+ftsync is a launcher that syncs FreeTube data between devices through a shared folder. It uses a 3-way merge so removals are detected and propagated.
 
 ## How it works
 
@@ -16,15 +16,21 @@ Profiles with their subscriptions, playlists, watch history, search history and 
 
 If the same entry changed on two machines, watch and search history keep the later version. Settings keep the version of the machine that syncs last. An entry removed on one machine and changed on the other is kept.
 
+## Why?
+FreeTube solves most problems I had with the standard YouTube front-end, but lacks a way to sync subscriptions and watch progress between devices.
+
 ## Installing
 ### Prerequisites
 Required on all machines that should share their data:
 - Linux with `systemd`
 - Python 3.9+
-- FreeTube installed as flatpak (`io.freetubeapp.FreeTube`), other install types coming Soon&trade;
+- FreeTube installed as Flatpak (`io.freetubeapp.FreeTube`), other install types coming soon&trade;
 - Some way to keep a folder identical on multiple machines
 
-For the last one uploads and downloads to and from the share should happen relatively fast and responsively to prevent file conflicts. Nextcloud worked well for me, as did a samba share on a Pi. Just keep in mind that the shared folder holds all synced FreeTube data as unencrypted JSON, readable by anyone with access to the folder or the server that stores it.
+For the last one, uploads and downloads should be fast to prevent file conflicts. Nextcloud worked well for me, as did a Samba share on a Pi. Just keep in mind that the shared folder holds all synced FreeTube data as unencrypted JSON, readable by anyone with access to the folder or the server that stores it.
+
+> [!WARNING]
+> With Nextcloud, two machines that upload at about the same time can lose entries ([#17](https://github.com/loismathoi/ftsync/issues/17)). Until this is fixed, avoid using FreeTube on two machines at once.
 
 Then, on every machine that should be synced:
 ```sh
@@ -34,7 +40,10 @@ cd ftsync
 ```
 The install script overrides FreeTube's desktop entry and points it at `ftsync.py`. The desktop entry and the systemd service currently refer to the cloned folder, so the clone has to stay where it is.
 
-It prompts for the absolute path of the shared folder, `~/folder` works too. Defaults to `~/freetube-sync`. Currently you have to run `install.sh` again to change it. It then creates two systemd user units, which start the sync.
+It prompts for the absolute path of the shared folder, `~/folder` works too. The default is `~/freetube-sync`. Currently you have to run `install.sh` again to change it. It then creates two systemd user units, which start the sync.
+
+> [!WARNING]
+> Changing to a folder that already holds other FreeTube data can delete local entries ([#16](https://github.com/loismathoi/ftsync/issues/16)). Until this is fixed, close FreeTube and delete `~/.local/state/ftsync` before you run `install.sh` again. The next sync then merges both sides.
 
 ### Initial sync
 | | Shared folder empty | Shared folder has data |
@@ -73,9 +82,11 @@ Changes apply the next time FreeTube starts.
 ```sh
 ./update.sh
 ```
-Update script pulls the clone's current branch, updates the desktop entry and all systemd units and restarts them, without having to type in shared folder again.
+The update script pulls the clone's current branch, updates the desktop entry and all systemd units and restarts them, without having to type in the shared folder again.
 
-Update also needs to be run when FreeTube changes its icon or link handling, since ftsync uses a copy of FreeTube's desktop entry.
+Run it again when FreeTube changes its icon or link handling, since ftsync uses a copy of FreeTube's desktop entry.
+
+If you changed values in `ftsync.py`, the update can stop with a git error. Run `git stash` before it and `git stash pop` after it.
 
 ## Uninstalling
 ```sh
@@ -85,16 +96,9 @@ Update also needs to be run when FreeTube changes its icon or link handling, sin
 `uninstall.sh` stops and removes the systemd units, the desktop entry and the sync state in `~/.local/state/ftsync`. The original FreeTube entry restores itself. FreeTube's data stays untouched. `uninstall.sh` asks before deleting the `.db` files in the shared folder. Other machines running ftsync upload theirs again with their next sync.
 
 ## Contributing
-Issues and pull requests are welcome. For a bug, include your distro and the output of `journalctl --user -u ftsync.service`.
+Issues and pull requests are welcome. For a bug, include your distro and the output of `journalctl --user -u ftsync.service`. If a notification appeared, include its text too, because failed syncs at launch are not in that log.
 
-Before opening a pull request, run:
-```sh
-python3 test.py
-ruff check .
-shellcheck *.sh
-```
-> [!WARNING]
-> `test_vm.sh` deletes FreeTube data, so only run it in an isolated environment.
+Pull requests follow the rules in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 MIT, see [License](LICENSE).
