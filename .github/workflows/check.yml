@@ -5,9 +5,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # check_commits.sh needs the history
       - uses: astral-sh/ruff-action@v4.1.0
-      - run: shellcheck install.sh uninstall.sh update.sh test_vm.sh
+      - run: shellcheck install.sh uninstall.sh update.sh test_vm.sh check_commits.sh
       - run: python3 test.py
+      - run: ./check_commits.sh HEAD^1 HEAD^2  # HEAD merges the pull request into main
 
   freetube:
     runs-on: ubuntu-26.04
