@@ -164,7 +164,7 @@ def sync(push=False):
             elif remote is None:
                 base = remote = {}  # shared copy lost or not there yet: upload, delete nothing
             else:
-                base = load_if_exists(base_file, key) or {}  # no base yet: empty, so both sides merge
+                base = load_if_exists(base_file, key) or {}  # no base yet: both sides merge
             # A Nextcloud conflict copy holds this machine's upload that lost a race.
             copies = sorted(REMOTE.glob(f'{name[:-3]} (conflicted copy*).db'))
             local, remote, base = ({k: v for k, v in d.items() if k not in LOCAL_ONLY}

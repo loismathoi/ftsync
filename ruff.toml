@@ -1,0 +1,14 @@
+line-length = 100
+target-version = "py39"
+
+[lint]
+extend-select = [
+    "B",        # likely bugs
+    "BLE",      # blind except
+    "E501",     # line length
+    "I",        # import order
+    "PLC0415",  # imports inside functions
+    "Q",        # quotes
+    "UP",       # old syntax
+]
+flake8-quotes.inline-quotes = "single"
